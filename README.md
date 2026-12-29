@@ -1,6 +1,6 @@
 # Case-Based Prompt Learning for SO₂ Pump Scheduling
 
-**ICCBR 2026** · [Paper and DOI](https://doi.org/10.1007/978-3-032-33865-5_16) · [Experiment guide](docs/reconstruction.md) · [Interactive demo](docs/replay.html)
+**ICCBR 2026** · **[Live demo](https://bafatah.github.io/CBPL-code-paper/)** · [Paper and DOI](https://doi.org/10.1007/978-3-032-33865-5_16) · [Experiment guide](docs/reconstruction.md)
 
 Should a wet flue gas desulfurization unit add a circulation pump, keep the current count or remove one? **CBPL** retrieves five similar operating windows, gives Qwen3-8B the actions and lessons from those cases, then checks its proposal against pump limits and a pH guard. The model weights stay fixed.
 
@@ -10,9 +10,9 @@ In the published offline study of **1,714 episodes**, CBPL reached **98.6% agree
 
 ## Inspect one decision
 
-Download [replay.html](docs/replay.html) and open it locally in a browser. The first episode shows five similar cases supporting a decrease. A pH check blocks the change from three pumps to two. Select **Next** to compare an allowed proposal, or **Next override** to inspect another intervention.
+[Open the interactive replay](https://bafatah.github.io/CBPL-code-paper/) to explore 20 simulated episodes in your browser. In the first episode, five similar cases support reducing the pump count from three to two. A pH check blocks the change. Select **Next** to compare an allowed proposal or **Next override** to inspect another intervention.
 
-The demo runs on fictional data with a deterministic vote in place of the language model. It has no external dependencies or network calls.
+The demo uses fictional data and a deterministic vote in place of the language model. For offline use, download [replay.html](docs/replay.html) and open it in your browser.
 
 ## Run locally
 
