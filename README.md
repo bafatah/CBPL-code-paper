@@ -6,8 +6,6 @@ Should a wet flue gas desulfurization unit add a circulation pump, keep the curr
 
 In the published offline study of **1,714 episodes**, CBPL reached **98.6% agreement** with expert actions and **98.7% rule compliance**. It improved agreement by **17.8 percentage points** over fixed rules and reduced switching by **54.4%** relative to PID. Fixed rules used less average power and switched less often.
 
-> This repository reconstructs the method from the paper and surviving code. The results below come directly from the paper. The original split and trained models were unavailable. This software supports offline research only.
-
 ## Inspect one decision
 
 [Open the interactive replay](https://bafatah.github.io/CBPL-code-paper/) to explore 20 simulated episodes in your browser. In the first episode, five similar cases support reducing the pump count from three to two. A pH check blocks the change. Select **Next** to compare an allowed proposal or **Next override** to inspect another intervention.
