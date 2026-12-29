@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from statistics import mean
 from typing import Protocol
 
@@ -19,6 +19,7 @@ class CBPLDecision:
     action: int
     explanation: str
     retrieved_cases: list[CaseRecord]
+    proposal_note: str = ""
 
 
 class Decider(Protocol):
@@ -29,8 +30,7 @@ class Decider(Protocol):
         prompt: str,
         retrieved_cases: list[CaseRecord],
         seed_action: int,
-    ) -> tuple[int, str]:
-        ...
+    ) -> tuple[int, str]: ...
 
 
 class HeuristicCBPLDecider:
@@ -75,34 +75,64 @@ class CBPLSystem:
     def from_env(cls) -> "CBPLSystem":
         config = QwenCBPLConfig.from_env()
         if config is None:
-            return cls()
+            raise ValueError("Model requested without a Qwen configuration")
         decider = QwenCBPLDecider(client=QwenCBPLClient(config=config))
         return cls(decider=decider)
 
     def bootstrap(self, episodes: list[DecisionEpisode]) -> None:
-        cases = [CaseRecord.from_episode(episode) for episode in episodes]
-        self.retriever.fit(cases)
+        from .retention import Retention
+
+        trainer = Retention()
+        for episode in episodes:
+            trainer.retain(episode)
+        self.guidebook = trainer.book
+        self.retriever.fit(trainer.cases)
 
     def decide(self, episode: DecisionEpisode, *, top_k: int = 5) -> CBPLDecision:
         hits = self.retriever.retrieve(episode.state_summary, top_k=top_k)
+        return self.from_hits(episode, hits)
+
+    def from_hits(self, episode, hits, *, use_book=True, raw=False):
         retrieved_cases = [hit.case for hit in hits]
+        if raw:
+            retrieved_cases = [
+                replace(
+                    c,
+                    attempted_action=None,
+                    expert_correction=None,
+                    outcome_note="",
+                    outcome_success=None,
+                )
+                for c in retrieved_cases
+            ]
         seed_recommendation = self.seed_policy.recommend(episode)
         prompt = self.prompt_composer.compose(
             current_state=episode.state_summary,
             retrieved_cases=retrieved_cases,
-            guidebook=self.guidebook,
+            guidebook=self.guidebook if use_book else Guidebook(),
         )
         proposed_action, explanation = self.decider.decide(
-            episode=episode,
+            episode=replace(
+                episode,
+                source_output="",
+                source_input="",
+                rationale="",
+                expert_action=None,
+                target_pumps=None,
+            ),
             prompt=prompt,
             retrieved_cases=retrieved_cases,
             seed_action=seed_recommendation.action,
         )
         action = self.rule_gate.project(proposed_action, episode)
+        note = explanation
+        if proposed_action != action:
+            explanation = f"Rule gate overrode {proposed_action:+d} with {action:+d}."
         return CBPLDecision(
             prompt=prompt,
             proposed_action=proposed_action,
             action=action,
             explanation=explanation,
+            proposal_note=note,
             retrieved_cases=retrieved_cases,
         )

@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "Please cite the ICCBR paper when using this implementation."
+title: "Case-Based Prompt Learning for SO2 Pump Scheduling"
+type: software
+authors:
+  - family-names: Cui
+    given-names: Hongyu
+  - family-names: Wang
+    given-names: Jiarui
+  - family-names: Tang
+    given-names: Guanghua
+  - family-names: Ba
+    given-names: Abdoul Fatakhou
+repository-code: "https://github.com/bafatah/CBPL-code-paper"
+preferred-citation:
+  type: conference-paper
+  title: "Case-Based Prompt Learning for SO2 Pump Scheduling"
+  authors:
+    - family-names: Cui
+      given-names: Hongyu
+    - family-names: Wang
+      given-names: Jiarui
+    - family-names: Tang
+      given-names: Guanghua
+    - family-names: Ba
+      given-names: Abdoul Fatakhou
+  year: 2026
+  collection-title: "Case-Based Reasoning Research and Development"
+  start: 255
+  end: 269
+  doi: "10.1007/978-3-032-33865-5_16"

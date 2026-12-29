@@ -8,9 +8,10 @@ from pathlib import Path
 from typing import Any
 
 
-DEFAULT_SYSTEM_PROMPT = (
-    "你是一位火电厂脱硫系统优化专家。请分析当前系统状态，根据决策规则给出下一时刻最优泵配置，并提供详细推理过程。"
-)
+from cbpl_paper.protocol import from_file
+from cbpl_paper.experiment import SFT_INSTRUCTION
+
+DEFAULT_SYSTEM_PROMPT = SFT_INSTRUCTION
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parent
 DEFAULT_DATA_PATH = DEFAULT_REPO_ROOT / "data" / "data_c2.json"
 DEFAULT_OUTPUT_DIR = DEFAULT_REPO_ROOT / "outputs" / "lora"
@@ -34,7 +35,7 @@ class SFTScriptConfig:
     per_device_train_batch_size: int = 20
     gradient_accumulation_steps: int = 4
     warmup_steps: int = 5
-    num_train_epochs: int = 20
+    num_train_epochs: int = 10
     learning_rate: float = 1e-4
     logging_steps: int = 1
     weight_decay: float = 0.001
@@ -65,10 +66,7 @@ def build_text_dataset(
     records: list[dict[str, Any]],
     system_prompt: str = DEFAULT_SYSTEM_PROMPT,
 ) -> dict[str, list[str]]:
-    conversations = [
-        conversation_from_record(record, system_prompt=system_prompt)
-        for record in records
-    ]
+    conversations = [conversation_from_record(record, system_prompt=system_prompt) for record in records]
     texts = tokenizer.apply_chat_template(
         conversations,
         tokenize=False,
@@ -79,11 +77,18 @@ def build_text_dataset(
 
 
 def load_records(data_path: Path, *, max_train_samples: int | None = None) -> list[dict[str, Any]]:
-    payload = json.loads(data_path.read_text(encoding="utf-8"))
-    if not isinstance(payload, list):
-        raise ValueError(f"Expected {data_path} to contain a JSON list of records.")
-    records = [record for record in payload if isinstance(record, dict)]
-    return records[:max_train_samples] if max_train_samples is not None else records
+    split = from_file(data_path)
+    if max_train_samples is not None and max_train_samples < 1:
+        raise ValueError("max_train_samples must be positive")
+    return [
+        {
+            "input": e.state_summary,
+            "output": json.dumps(
+                {"proposed_action": e.expert_action, "reasoning": e.rationale[:180]}, ensure_ascii=False
+            ),
+        }
+        for e in split.train[:max_train_samples]
+    ]
 
 
 def configure_environment(config: SFTScriptConfig) -> None:
@@ -146,6 +151,7 @@ def build_trainer(config: SFTScriptConfig, model: Any, tokenizer: Any, train_dat
     training_args = SFTConfig(
         output_dir=str(config.output_dir),
         dataset_text_field="text",
+        max_length=config.max_seq_length,
         per_device_train_batch_size=config.per_device_train_batch_size,
         gradient_accumulation_steps=config.gradient_accumulation_steps,
         warmup_steps=config.warmup_steps,
@@ -164,7 +170,7 @@ def build_trainer(config: SFTScriptConfig, model: Any, tokenizer: Any, train_dat
     )
     return SFTTrainer(
         model=model,
-        tokenizer=tokenizer,
+        processing_class=tokenizer,
         train_dataset=train_dataset,
         eval_dataset=None,
         args=training_args,
@@ -185,6 +191,11 @@ def save_outputs(config: SFTScriptConfig, model: Any, tokenizer: Any) -> None:
 
 
 def run_training(config: SFTScriptConfig) -> Any:
+    split = from_file(config.data_path)
+    config.output_dir.mkdir(parents=True, exist_ok=True)
+    manifest = split.manifest()
+    manifest["used_train_ids"] = manifest["train"][: config.max_train_samples]
+    (config.output_dir / "split.json").write_text(json.dumps(manifest, indent=2) + "\n")
     configure_environment(config)
     model, tokenizer = build_model_and_tokenizer(config)
     train_dataset = build_hf_train_dataset(config, tokenizer)
@@ -211,7 +222,7 @@ def parse_args() -> SFTScriptConfig:
     parser.add_argument("--per-device-train-batch-size", type=int, default=20)
     parser.add_argument("--gradient-accumulation-steps", type=int, default=4)
     parser.add_argument("--warmup-steps", type=int, default=5)
-    parser.add_argument("--num-train-epochs", type=int, default=20)
+    parser.add_argument("--num-train-epochs", type=int, default=10)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--logging-steps", type=int, default=1)
     parser.add_argument("--weight-decay", type=float, default=0.001)

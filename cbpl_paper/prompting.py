@@ -9,7 +9,9 @@ class PromptComposer:
     def __init__(self, *, grade_book: GradeRuleBook | None = None) -> None:
         self.grade_book = grade_book or GradeRuleBook.default()
 
-    def compose(self, *, current_state: str, retrieved_cases: list[CaseRecord], guidebook: Guidebook) -> str:
+    def compose(
+        self, *, current_state: str, retrieved_cases: list[CaseRecord], guidebook: Guidebook
+    ) -> str:
         seed_rules = "\n".join(f"- {rule}" for rule in self.grade_book.seed_rules())
         cases = self._format_cases(retrieved_cases)
         return (
@@ -32,6 +34,7 @@ class PromptComposer:
         if not cases:
             return "- No retrieved cases."
         return "\n".join(
-            f"- {case.episode_id}: action {case.action:+d}, target {case.target_pumps} pumps, reasoning: {case.reasoning}"
+            f"- {case.episode_id}: {case.state_summary} | action {case.action:+d}, "
+            f"target {case.target_pumps} pumps, note: {case.reasoning} {case.outcome_note}"
             for case in cases
         )

@@ -7,8 +7,8 @@ from pathlib import Path
 import time
 from typing import Any
 
-from experiments.prompt_rules import build_system_prompt
-from experiments.providers import DeepSeekChatClient, OpenAIChatClient
+from thinking_model.prompt_rules import build_system_prompt
+from thinking_model.providers import DeepSeekChatClient, OpenAIChatClient
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -89,7 +89,7 @@ def write_jsonl(results: list[dict[str, Any]], output_path: Path) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run ChatGPT or DeepSeek prompt baselines over the full CBPL dataset.")
+    parser = argparse.ArgumentParser(description="Run ChatGPT or DeepSeek prompt baselines on the reconstructed test split.")
     parser.add_argument("--provider", choices=("openai", "deepseek"), required=True)
     parser.add_argument("--model", default=None)
     parser.add_argument("--api-key", default=None)
@@ -97,15 +97,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-path", type=Path, default=None)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--sleep-seconds", type=float, default=0.0)
+    parser.add_argument("--allow-external", action="store_true",
+                        help="Explicitly allow sending selected states to the configured provider")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    if not args.allow_external:
+        raise SystemExit("External baseline disabled. Use the local cbpl_paper replay or explicitly allow your provider.")
     model = args.model or ("gpt-4o" if args.provider == "openai" else "deepseek-reasoner")
     api_key = resolve_api_key(args.provider, args.api_key)
     client = build_client(provider=args.provider, model=model, api_key=api_key)
-    records = load_records(args.data_path)
+    from cbpl_paper.protocol import from_file
+    records = [{"input":e.state_summary,"output":e.expert_action} for e in from_file(args.data_path).test]
     system_prompt = build_system_prompt()
     results = run_records(
         client=client,

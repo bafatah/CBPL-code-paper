@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 
-from experiments.prompt_rules import PUMP_SCHEDULING_RULES, build_system_prompt
-from experiments.providers import DeepSeekChatClient, OpenAIChatClient
-from experiments.run_prompt_baselines import infer_default_output_path, run_records
+from thinking_model.prompt_rules import PUMP_SCHEDULING_RULES, build_system_prompt
+from thinking_model.providers import DeepSeekChatClient, OpenAIChatClient
+from thinking_model.run_prompt_baselines import infer_default_output_path, run_records
 
 
 class FakeDecisionClient:

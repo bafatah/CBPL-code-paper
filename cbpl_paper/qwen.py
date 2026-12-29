@@ -19,6 +19,7 @@ class QwenCBPLConfig:
     base_url: str = "https://coding.dashscope.aliyuncs.com/v1"
     timeout_seconds: float = 35.0
     temperature: float = 0.2
+    seed: int = 3407
 
     @classmethod
     def from_env(cls) -> "QwenCBPLConfig | None":
@@ -55,15 +56,17 @@ class QwenCBPLClient:
         self.config = config
         self._transport = transport or self._default_transport
 
-    def complete(self, prompt: str) -> QwenCBPLResult:
+    def complete(self, prompt: str, *, system_prompt: str | None = None) -> QwenCBPLResult:
         payload = {
             "model": self.config.model,
             "temperature": self.config.temperature,
+            "seed": self.config.seed,
             "messages": [
                 {
                     "role": "system",
-                    "content": (
-                        "You are the Qwen decision module for Case-Based Prompt Learning. "
+                    "content": system_prompt
+                    or (
+                        "You classify offline pump scheduling records. "
                         "Return JSON only with keys reasoning, proposed_action, expected_observation."
                     ),
                 },
@@ -85,7 +88,7 @@ class QwenCBPLClient:
         result_payload = self._extract_payload(response_payload)
         return QwenCBPLResult(
             reasoning=str(result_payload.get("reasoning", "")).strip(),
-            proposed_action=self._coerce_action(result_payload.get("proposed_action", 0)),
+            proposed_action=self._coerce_action(result_payload.get("proposed_action")),
             expected_observation=str(result_payload.get("expected_observation", "")).strip(),
         )
 
@@ -118,21 +121,20 @@ class QwenCBPLClient:
         return payload
 
     def _coerce_action(self, value: Any) -> int:
-        if isinstance(value, int):
-            parsed = value
-        else:
-            normalized = str(value).strip().lower()
-            if normalized in {"+1", "1", "increase", "add"}:
-                parsed = 1
-            elif normalized in {"-1", "decrease", "reduce"}:
-                parsed = -1
-            else:
-                parsed = 0
-        if parsed > 0:
-            return 1
-        if parsed < 0:
-            return -1
-        return 0
+        allowed = {
+            "increase": 1,
+            "decrease": -1,
+            "keep": 0,
+            "hold": 0,
+            "+1": 1,
+            "1": 1,
+            "0": 0,
+            "-1": -1,
+        }
+        key = str(value).strip().lower()
+        if key not in allowed:
+            raise ValueError("Invalid or absent model action")
+        return allowed[key]
 
 
 class QwenCBPLDecider:
@@ -148,4 +150,7 @@ class QwenCBPLDecider:
         seed_action: int,
     ) -> tuple[int, str]:
         result = self.client.complete(prompt)
-        return result.proposed_action, result.reasoning or f"Qwen proposed action {result.proposed_action:+d}."
+        return (
+            result.proposed_action,
+            result.reasoning or f"Qwen proposed action {result.proposed_action:+d}.",
+        )

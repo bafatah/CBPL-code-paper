@@ -14,10 +14,12 @@ class Lesson:
 class LessonUpdate:
     candidate: str
     op: str
+    previous: str | None = None
 
 
 class Guidebook:
-    def __init__(self) -> None:
+    def __init__(self, *, exact: bool = False) -> None:
+        self.exact = exact
         self._lessons: list[Lesson] = []
 
     @property
@@ -26,7 +28,16 @@ class Guidebook:
 
     def apply(self, update: LessonUpdate) -> Lesson:
         op = update.op.upper()
-        lesson = self._find_similar(update.candidate)
+        if op not in {"ADD", "EDIT", "UPGRADE", "DOWNGRADE"}:
+            raise ValueError("Unknown guidebook operation")
+        name = update.previous or update.candidate
+        lesson = (
+            next((x for x in self._lessons if x.text == name), None)
+            if self.exact
+            else self._find_similar(name)
+        )
+        if lesson is None and op != "ADD":
+            raise ValueError("Unknown lesson")
         if op == "ADD" or lesson is None:
             if lesson is None:
                 lesson = Lesson(text=update.candidate, weight=2)
@@ -49,11 +60,11 @@ class Guidebook:
             return self._snapshot(lesson)
         raise ValueError(f"Unsupported lesson update op: {update.op}")
 
-    def render(self) -> str:
+    def render(self, limit: int = 10) -> str:
         if not self._lessons:
             return "- No lessons consolidated yet."
         ordered = sorted(self._lessons, key=lambda lesson: lesson.weight, reverse=True)
-        return "\n".join(f"- ({lesson.weight}) {lesson.text}" for lesson in ordered)
+        return "\n".join(f"- ({lesson.weight}) {lesson.text}" for lesson in ordered[:limit])
 
     def _find_similar(self, candidate: str) -> Lesson | None:
         best: Lesson | None = None

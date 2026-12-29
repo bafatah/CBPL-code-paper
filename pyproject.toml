@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cbpl-paper"
+version = "0.2.0"
+description = "Offline replay of case-based prompt learning for SO2 pump scheduling"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24,<3"]
+
+[project.optional-dependencies]
+dense = ["faiss-cpu>=1.9,<2", "sentence-transformers>=3.4,<6"]
+test = ["pytest>=8,<10", "ruff>=0.11,<1"]
+
+[project.scripts]
+cbpl = "cbpl_paper.cli:main"
+
+[tool.setuptools]
+packages = ["cbpl_paper", "PID", "rule_base", "thinking_model"]
+py-modules = ["sft_qwen3_8b"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 105
+target-version = "py310"
+
+[tool.setuptools.package-data]
+cbpl_paper = ["replay.html.in"]

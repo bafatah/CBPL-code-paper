@@ -1,0 +1,5 @@
+method,expert_agreement_pct,rule_compliance_pct,avg_power_kw,switch_pct,chatter_pct
+CBPL (Full),98.64,98.70,3198.47,33.12,3.94
+No Revision,80.82,100.00,3018.20,19.40,0.92
+No Lesson Guidebook,96.78,93.40,3264.33,36.28,4.41
+No Retrieval,82.74,100.00,3160.57,35.60,4.36

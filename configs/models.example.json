@@ -1,0 +1,5 @@
+{
+  "qwen": {"base_url": "http://127.0.0.1:8000/v1", "model": "Qwen/Qwen3-8B"},
+  "sft": {"base_url": "http://127.0.0.1:8001/v1", "model": "qwen3-8b-cbpl-sft"},
+  "deepseek": {"base_url": "http://127.0.0.1:8002/v1", "model": "deepseek-ai/DeepSeek-R1"}
+}

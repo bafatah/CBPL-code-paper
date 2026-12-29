@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from data import load_dataset
-from rules import RuleGate, SeedRulePolicy
+from cbpl_paper.data import load_dataset  # noqa: E402
+from cbpl_paper.rules import RuleGate, SeedRulePolicy  # noqa: E402
 
 
 DEFAULT_DATA_PATH = ROOT / "data" / "data_c2.json"

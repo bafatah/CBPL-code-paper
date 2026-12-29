@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import inf
+from math import inf, isfinite
 
 from cbpl_paper.data import DecisionEpisode
 
@@ -51,7 +51,9 @@ class GradeRuleBook:
             }
         )
 
-    def can_support(self, *, pump_count: int, load_mw: float | None, inlet_so2_mg_m3: float | None) -> bool:
+    def can_support(
+        self, *, pump_count: int, load_mw: float | None, inlet_so2_mg_m3: float | None
+    ) -> bool:
         rule = self._rules.get(pump_count)
         if rule is None:
             return False
@@ -75,9 +77,21 @@ class RuleGate:
 
     def admissible_actions(self, episode: DecisionEpisode) -> set[int]:
         actions = {0}
+        # Incomplete critical readings cannot justify a change in offline replay.
+        critical = (episode.ph, episode.outlet_so2_mg_m3, episode.load_mw, episode.inlet_so2_mg_m3)
+        if (
+            any(value is None or not isfinite(value) or value < 0 for value in critical)
+            or episode.ph > 14
+            or not self.config.min_pumps <= episode.current_pumps <= self.config.max_pumps
+        ):
+            return actions
         if episode.current_pumps > self.config.min_pumps:
             target = episode.current_pumps - 1
-            if not (episode.current_pumps == 3 and target == 2 and (episode.ph is None or episode.ph < self.config.ph_drop_guard)):
+            if not (
+                episode.current_pumps == 3
+                and target == 2
+                and (episode.ph is None or episode.ph < self.config.ph_drop_guard)
+            ):
                 actions.add(-1)
         if episode.current_pumps < self.config.max_pumps:
             actions.add(1)
@@ -94,14 +108,18 @@ class RuleGate:
 
 
 class SeedRulePolicy:
-    def __init__(self, *, grade_book: GradeRuleBook | None = None, config: RuleConfig | None = None) -> None:
+    def __init__(
+        self, *, grade_book: GradeRuleBook | None = None, config: RuleConfig | None = None
+    ) -> None:
         self.grade_book = grade_book or GradeRuleBook.default()
         self.config = config or RuleConfig()
 
     def recommend(self, episode: DecisionEpisode) -> RuleRecommendation:
         outlet = episode.outlet_so2_mg_m3
         if outlet is None:
-            return RuleRecommendation(0, "missing_outlet", "Missing outlet SO2, so keep the current pump count.")
+            return RuleRecommendation(
+                0, "missing_outlet", "Missing outlet SO2, so keep the current pump count."
+            )
         if outlet >= self.config.outlet_increase_threshold:
             return RuleRecommendation(1, "high_so2", "Outlet SO2 exceeded the strengthen threshold.")
         if (
@@ -115,5 +133,11 @@ class SeedRulePolicy:
                 inlet_so2_mg_m3=episode.inlet_so2_mg_m3,
             )
         ):
-            return RuleRecommendation(-1, "surplus_margin", "Lower outlet SO2 and a valid lower grade permit one-step reduction.")
-        return RuleRecommendation(0, "hold_grade", "Current conditions do not justify changing the pump level.")
+            return RuleRecommendation(
+                -1,
+                "surplus_margin",
+                "Lower outlet SO2 and a valid lower grade permit one-step reduction.",
+            )
+        return RuleRecommendation(
+            0, "hold_grade", "Current conditions do not justify changing the pump level."
+        )

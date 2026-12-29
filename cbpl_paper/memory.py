@@ -18,6 +18,9 @@ class CaseRecord:
     outcome_success: bool | None = None
     expert_correction: int | None = None
 
+    attempted_action: int | None = None
+    outcome_note: str = ""
+
     @classmethod
     def from_episode(cls, episode: DecisionEpisode, *, reasoning: str | None = None) -> "CaseRecord":
         return cls(
@@ -26,8 +29,7 @@ class CaseRecord:
             action=episode.expert_action,
             target_pumps=episode.target_pumps,
             reasoning=reasoning or episode.rationale,
-            outcome_success=True,
-            expert_correction=episode.expert_action,
+            outcome_success=None,
         )
 
 
@@ -57,7 +59,10 @@ class CaseRetriever:
         query_vector = self._vectorize(self._tokenize(query))
         query_text = self._normalize(query)
         hits = [
-            RetrievalHit(case=case, score=self._adjusted_score(query_text, case.state_summary, query_vector, vector))
+            RetrievalHit(
+                case=case,
+                score=self._adjusted_score(query_text, case.state_summary, query_vector, vector),
+            )
             for case, vector in zip(self._cases, self._vectors)
         ]
         hits.sort(key=lambda hit: hit.score, reverse=True)
@@ -68,7 +73,9 @@ class CaseRetriever:
         compact = re.sub(r"\s+", "", normalized)
         ngrams: list[str] = []
         for size in range(2, 5):
-            ngrams.extend(compact[index : index + size] for index in range(max(len(compact) - size + 1, 0)))
+            ngrams.extend(
+                compact[index : index + size] for index in range(max(len(compact) - size + 1, 0))
+            )
         return ngrams or [compact] if compact else []
 
     def _normalize(self, text: str) -> str:
